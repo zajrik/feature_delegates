@@ -1,0 +1,25 @@
+{
+    "[dart]": {
+        "editor.tabSize": 2,
+        "editor.insertSpaces": true,
+        "editor.detectIndentation": false,
+        "editor.suggest.insertMode": "replace",
+        "editor.defaultFormatter": "Dart-Code.dart-code",
+        "editor.inlayHints.enabled": "offUnlessPressed",
+        "editor.formatOnSave": true,
+        "editor.codeActionsOnSave": {
+            "source.organizeImports": "always",
+            "quickfix.insertSemicolon": "always",
+        },
+    },
+    "java.configuration.updateBuildConfiguration": "interactive",
+    "cmake.ignoreCMakeListsMissing": true,
+    // Hide generated files from editor
+    // "files.exclude": {
+    //     "**/*.freezed.dart": true,
+    //     "**/*.mapper.dart": true,
+    //     "**/*.init.dart": true,
+    //     "**/*.g.dart": true,
+    //     "**/*.g.yaml": true,
+    // },
+}

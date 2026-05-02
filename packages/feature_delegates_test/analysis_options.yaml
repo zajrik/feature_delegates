@@ -1,0 +1,23 @@
+# include: package:flutter_lints/flutter.yaml
+
+# plugins:
+#   riverpod_lint: ^3.1.3
+
+linter:
+  rules:
+    - prefer_single_quotes
+    - prefer_final_locals
+    - prefer_final_fields
+    - unnecessary_parenthesis
+    # - prefer_const_constructors
+
+analyzer:
+  enable-experiment:
+    - augmentations
+    - primary-constructors
+    - private-named-parameters
+    - unquoted-imports
+
+format:
+  exclude:
+    - lib/**/*.g.dart

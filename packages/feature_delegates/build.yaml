@@ -1,0 +1,9 @@
+# Read about `build.yaml` at https://pub.dev/packages/build_config
+builders:
+  delegates:
+    import: "package:feature_delegates/builder.dart"
+    builder_factories: ["delegatesBuilder"]
+    build_extensions: {".dart": [".delegates.g.part"]}
+    auto_apply: dependents
+    build_to: cache
+    applies_builders: ["source_gen|combining_builder"]

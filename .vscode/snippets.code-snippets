@@ -1,0 +1,10 @@
+{
+    "itFn": {
+        "scope": "dart",
+        "prefix": "itFn",
+        "description": "Inserts a lambda function with a single 'it' parameter",
+        "body": [
+            "(it) => $1"
+        ]
+    }
+}
