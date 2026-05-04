@@ -4,11 +4,9 @@ import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:build/build.dart';
 import 'package:feature_delegates/annotations.dart';
+import 'package:feature_delegates/src/annotation_finder.dart';
 import 'package:feature_delegates/src/utils.dart';
 import 'package:source_gen/source_gen.dart';
-
-const String annotationsLibPath = 'package:feature_delegates/annotations.dart';
-final String delegatesTypeIdent = (Delegates).toString();
 
 extension type DelegatesAnnotation._((ClassElement, Element, DartType) self) {
   const DelegatesAnnotation(ClassElement $1, Element $2, DartType $3) : self = ($1, $2, $3);
@@ -18,16 +16,12 @@ extension type DelegatesAnnotation._((ClassElement, Element, DartType) self) {
   DartType get delegatedType => self.$3;
 }
 
-typedef DartTypeDelegates = Map<DartType, List<DelegatesAnnotation>>;
+typedef DartTypeDelegatesMap = Map<DartType, List<DelegatesAnnotation>>;
 
 class DelegatesGenerator extends Generator {
   @override
   FutureOr<String> generate(LibraryReader library, BuildStep buildStep) async {
-    final LibraryElement? annotationsLibrary = await getLibraryElement(annotationsLibPath);
-
-    if (annotationsLibrary == null) {
-      throw InvalidGenerationSourceError('Failed to load Delegates annotation library.');
-    }
+    final annotationFinder = AnnotationFinder('package:feature_delegates/annotations.dart');
 
     final StringBuffer output = StringBuffer();
     final List<DelegatesAnnotation> annotations = [];
@@ -36,19 +30,18 @@ class DelegatesGenerator extends Generator {
     for (final classElement in library.classes) {
       final Iterable<Element> fieldElements = classElement.fields;
       final Iterable<Element> getterElements = classElement.getters;
-      final Iterable<Element> annotatableMembers = fieldElements.followedBy(getterElements);
+      final Iterable<Element> annotatableElements = [...fieldElements, ...getterElements];
 
       // Find class members annotated with Delegates annotation
-      for (final member in annotatableMembers) {
-        // final ElementAnnotation? annotation = findDelegatesAnnotation(member);
-        final ElementAnnotation? annotation = findAnnotation<Delegates>(
-          member,
-          annotationsLibPath,
-        );
+      for (final element in annotatableElements) {
+        final ElementAnnotation? annotation = annotationFinder
+            .element(element)
+            .find<Delegates>();
+
         final DartType? type = getDelegatedType(annotation);
         if (type == null) continue;
 
-        annotations.add(DelegatesAnnotation(classElement, member, type));
+        annotations.add(DelegatesAnnotation(classElement, element, type));
       }
     }
 
@@ -60,7 +53,7 @@ class DelegatesGenerator extends Generator {
     //     ]
     //   }
     // }
-    final Map<ClassElement, DartTypeDelegates> groupedAnnotations = annotations
+    final Map<ClassElement, DartTypeDelegatesMap> groupedAnnotations = annotations
         .groupBy((it) => it.classElement)
         .map((k, v) => .new(k, v.groupBy((it) => it.delegatedType)));
 
@@ -110,51 +103,6 @@ class DelegatesGenerator extends Generator {
     }
 
     return output.toString();
-  }
-
-  // /// Iterates over annotations for the given field, returning the [ElementAnnotation]
-  // /// reprsenting the [Delegates] annotation.
-  // ///
-  // /// Returns null if no [Delegates] annotation is found.
-  // ElementAnnotation? findDelegatesAnnotation(Element field) {
-  //   for (final annotation in field.metadata.annotations) {
-  //     final Element? element = annotation.element;
-  //     if (element == null) continue;
-
-  //     final LibraryElement? library = element.library;
-  //     if (library == null) continue;
-
-  //     final String libIdent = library.identifier;
-  //     final String annotationName = element.displayName;
-  //     final bool isDelegatesAnnotation =
-  //         libIdent == annotationsLibPath && annotationName == delegatesTypeIdent;
-
-  //     if (isDelegatesAnnotation) return annotation;
-  //   }
-
-  //   return null;
-  // }
-
-  /// Iterates over annotations for the given element
-  ElementAnnotation? findAnnotation<T>(Element field, String libraryPath) {
-    // TODO: Update this to accept a LibraryElement instead of a path or maybe make an
-    //  AnnotationFinder class to encapsulate the library element.
-    for (final annotation in field.metadata.annotations) {
-      final Element? element = annotation.element;
-      if (element == null) continue;
-
-      final LibraryElement? library = element.library;
-      if (library == null) continue;
-
-      final String libIdent = library.identifier;
-      final String annotationName = element.displayName;
-      final bool isDelegatesAnnotation =
-          libIdent == libraryPath && annotationName == (T).toString();
-
-      if (isDelegatesAnnotation) return annotation;
-    }
-
-    return null;
   }
 
   /// Gets the type delegated by the given [delegatesAnnotation].

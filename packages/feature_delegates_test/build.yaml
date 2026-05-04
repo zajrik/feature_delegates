@@ -6,7 +6,7 @@ targets:
       # In this case, the member_count builder defined in `../example`
       feature_delegates|delegates:
         generate_for:
-          - lib/*.dart
+          - bin/*.dart
       # The end-user of a builder which applies "source_gen|combining_builder"
       # may configure the builder to ignore specific lints for their project
       source_gen|combining_builder:

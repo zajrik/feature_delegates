@@ -1,9 +1,3 @@
-import 'package:analyzer/dart/analysis/analysis_context.dart';
-import 'package:analyzer/dart/analysis/analysis_context_collection.dart';
-import 'package:analyzer/dart/analysis/results.dart';
-import 'package:analyzer/dart/analysis/session.dart';
-import 'package:analyzer/dart/element/element.dart';
-
 /// Returns the given code string with all lines commented out.
 String commentOut(String code) => code.split('\n').map((it) => '// $it').join('\n');
 
@@ -47,17 +41,4 @@ extension MapExt<K, V> on Map<K, V> {
 extension RecordPairIterableExt<K, V> on Iterable<(K, V)> {
   /// Convert this iterable of key/value record pairs into a map.
   Map<K, V> toMap() => {for (final it in this) it.$1: it.$2};
-}
-
-Future<LibraryElement?> getLibraryElement(String libraryPath) async {
-  final AnalysisContextCollection collection = .new(includedPaths: [libraryPath]);
-  final AnalysisContext context = collection.contextFor(libraryPath);
-  final AnalysisSession session = context.currentSession;
-
-  final SomeResolvedLibraryResult result = await session.getResolvedLibrary(libraryPath);
-
-  return switch (result) {
-    final LibraryElement library => library,
-    _ => null,
-  };
 }
