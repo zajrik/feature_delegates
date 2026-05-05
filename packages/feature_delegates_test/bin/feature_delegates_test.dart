@@ -1,7 +1,3 @@
-// Copyright (c) 2018, the Dart project authors. Please see the AUTHORS file
-// for details. All rights reserved. Use of this source code is governed by a
-// BSD-style license that can be found in the LICENSE file.
-
 import 'package:feature_delegates/annotations.dart';
 
 part 'feature_delegates_test.g.dart';
@@ -14,6 +10,9 @@ class Foo implements BarLike, Baz {
 
   @Delegates(Baz)
   final Baz _baz;
+
+  final int c = 10;
+  T add<T extends num>(T a, {T? b}) => a + (b ?? 2) as T;
 }
 
 class Bar implements BarLike {

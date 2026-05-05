@@ -64,9 +64,10 @@ class DelegatesGenerator extends Generator {
         for (final getter in delegatedType.element.getters) {
           if (getter.isStatic || getter.isPrivate) continue;
 
-          // TODO: Check delegating class for existing matching getter. If getter signature matches
-          //  we can skip generating the delegating getter since it's overridden by the base getter.
-          //  If it doesn't match we need to throw an error because we can't implement the interface.
+          // Skip generating getter if delegating class already has a matching one
+          if (delegatingClass.getters.any((it) => it.toString() == getter.toString())) {
+            continue;
+          }
 
           output.writeln('  $getter => $delegatingFieldName.${getter.displayName};');
         }
@@ -75,9 +76,10 @@ class DelegatesGenerator extends Generator {
         for (final method in delegatedType.element.methods) {
           if (method.isStatic || method.isPrivate || method.isOperator) continue;
 
-          // TODO: Check delegating class for existing matching method. If method signature matches
-          //  we can skip generating the delegating method since it's overridden by the base method.
-          //  If it doesn't match we need to throw an error because we can't implement the interface.
+          // Skip generating method if delegating class already has a matching one
+          if (delegatingClass.methods.any((it) => it.toString() == method.toString())) {
+            continue;
+          }
 
           // TODO: Add support for delegating operators?
 
