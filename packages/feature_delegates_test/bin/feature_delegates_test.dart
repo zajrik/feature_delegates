@@ -14,8 +14,6 @@ class Foo implements BarLike, Baz {
 
   @Delegates(Baz)
   final Baz _baz;
-
-  // Baz get oop => _baz;
 }
 
 class Bar implements BarLike {

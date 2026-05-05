@@ -19,31 +19,11 @@ extension type DelegatesAnnotation._((ClassElement, Element, DartType) self) {
 typedef DartTypeDelegatesMap = Map<DartType, List<DelegatesAnnotation>>;
 
 class DelegatesGenerator extends Generator {
+  final AnnotationFinder annotationFinder = .new('package:feature_delegates/annotations.dart');
+
   @override
   FutureOr<String> generate(LibraryReader library, BuildStep buildStep) async {
-    final annotationFinder = AnnotationFinder('package:feature_delegates/annotations.dart');
-
     final StringBuffer output = StringBuffer();
-    final List<DelegatesAnnotation> annotations = [];
-
-    // Iterate over classes in library, find Delegates annotations
-    for (final classElement in library.classes) {
-      final Iterable<Element> fieldElements = classElement.fields;
-      final Iterable<Element> getterElements = classElement.getters;
-      final Iterable<Element> annotatableElements = [...fieldElements, ...getterElements];
-
-      // Find class members annotated with Delegates annotation
-      for (final element in annotatableElements) {
-        final ElementAnnotation? annotation = annotationFinder
-            .element(element)
-            .find<Delegates>();
-
-        final DartType? type = getDelegatedType(annotation);
-        if (type == null) continue;
-
-        annotations.add(DelegatesAnnotation(classElement, element, type));
-      }
-    }
 
     // {
     //   ClassElement: {
@@ -53,15 +33,17 @@ class DelegatesGenerator extends Generator {
     //     ]
     //   }
     // }
-    final Map<ClassElement, DartTypeDelegatesMap> groupedAnnotations = annotations
+    final Map<ClassElement, DartTypeDelegatesMap> classElementTypeDelegatesMap = library
+        .classes
+        .expand(findDelegatesAnnotationsForClass)
         .groupBy((it) => it.classElement)
         .map((k, v) => .new(k, v.groupBy((it) => it.delegatedType)));
 
     // Generate delegating class augments for annotated types
-    for (final (classElement, typeMap) in groupedAnnotations.pairs) {
+    for (final (classElement, typeDelegatesMap) in classElementTypeDelegatesMap.pairs) {
       output.writeln('augment class ${classElement.displayName} {');
 
-      for (final (typeElement, annotations) in typeMap.pairs) {
+      for (final (typeElement, annotations) in typeDelegatesMap.pairs) {
         // A class can only have a single Delegates annotation for a given delegated type
         if (annotations.length > 1) {
           throw InvalidGenerationSourceError(
@@ -104,6 +86,15 @@ class DelegatesGenerator extends Generator {
 
     return output.toString();
   }
+
+  /// Finds all [Delegates] annotations on fields/getters for [classElement].
+  List<DelegatesAnnotation> findDelegatesAnnotationsForClass(ClassElement classElement) => [
+    for (final element in [...classElement.fields, ...classElement.getters])
+      ?switch (getDelegatedType(annotationFinder.find<Delegates>(element))) {
+        final DartType type? => DelegatesAnnotation(classElement, element, type),
+        _ => null,
+      },
+  ];
 
   /// Gets the type delegated by the given [delegatesAnnotation].
   DartType? getDelegatedType(ElementAnnotation? delegatesAnnotation) =>
