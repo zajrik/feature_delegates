@@ -5,18 +5,10 @@ import 'package:analyzer/dart/element/type.dart';
 import 'package:build/build.dart';
 import 'package:feature_delegates/annotations.dart';
 import 'package:feature_delegates/src/annotation_finder.dart';
+import 'package:feature_delegates/src/dart_type_delegates_map.dart';
+import 'package:feature_delegates/src/delegates_annotation_info.dart';
 import 'package:feature_delegates/src/utils.dart';
 import 'package:source_gen/source_gen.dart';
-
-extension type DelegatesAnnotation._((ClassElement, Element, DartType) self) {
-  const DelegatesAnnotation(ClassElement $1, Element $2, DartType $3) : self = ($1, $2, $3);
-
-  ClassElement get classElement => self.$1;
-  Element get annotatedField => self.$2;
-  DartType get delegatedType => self.$3;
-}
-
-typedef DartTypeDelegatesMap = Map<DartType, List<DelegatesAnnotation>>;
 
 class DelegatesGenerator extends Generator {
   final AnnotationFinder annotationFinder = .new('package:feature_delegates/annotations.dart');
@@ -33,33 +25,36 @@ class DelegatesGenerator extends Generator {
     //     ]
     //   }
     // }
-    final Map<ClassElement, DartTypeDelegatesMap> classElementTypeDelegatesMap = library
-        .classes
-        .expand(findDelegatesAnnotationsForClass)
-        .groupBy((it) => it.classElement)
+    final Map<ClassElement, DartTypeDelegatesMap> delegatingClasses = library.classes
+        .expand(findDelegatesForClass)
+        .groupBy((it) => it.delegatingClass)
         .map((k, v) => .new(k, v.groupBy((it) => it.delegatedType)));
 
     // Generate delegating class augments for annotated types
-    for (final (classElement, typeDelegatesMap) in classElementTypeDelegatesMap.pairs) {
-      output.writeln('augment class ${classElement.displayName} {');
+    for (final (delegatingClass, delegatedTypes) in delegatingClasses.pairs) {
+      output.writeln('augment class ${delegatingClass.displayName} {');
 
-      for (final (typeElement, annotations) in typeDelegatesMap.pairs) {
+      for (final (delegatedType, [annotation, ...tail]) in delegatedTypes.pairs) {
+        final String delegatingClassName = delegatingClass.displayName;
+        final String delegatingFieldName = annotation.delegatingField.displayName;
+
         // A class can only have a single Delegates annotation for a given delegated type
-        if (annotations.length > 1) {
+        if (tail.isNotEmpty) {
           throw InvalidGenerationSourceError(
-            '$classElement contains multiple delegates for $typeElement. '
-            'Only one (1) delegate field may be declared per type, per class.',
+            'Class $delegatingClassName contains multiple delegates for type $delegatedType. '
+            'A type may only be delegated once per class.',
           );
         }
 
-        final DelegatesAnnotation annotation = annotations.first;
-        final DartType delegatedType = annotation.delegatedType;
+        // InterfaceType indicates a type with features/members we can delegate
+        if (delegatedType is! InterfaceType) {
+          throw InvalidGenerationSourceError(
+            'Type $delegatedType cannot be implemented as an interface. '
+            'Only interface types can be delegated.',
+          );
+        }
 
-        // InterfaceType indicates a class with features/members we can delegate
-        if (delegatedType is! InterfaceType) continue;
-
-        final String delegatingClassName = annotation.classElement.displayName;
-        final String delegatingFieldName = annotation.annotatedField.displayName;
+        annotation.validate();
 
         output.writeln(
           '  // Delegating $delegatedType features to $delegatingClassName.$delegatingFieldName',
@@ -67,11 +62,25 @@ class DelegatesGenerator extends Generator {
 
         // Add delegated getters
         for (final getter in delegatedType.element.getters) {
+          if (getter.isStatic || getter.isPrivate) continue;
+
+          // TODO: Check delegating class for existing matching getter. If getter signature matches
+          //  we can skip generating the delegating getter since it's overridden by the base getter.
+          //  If it doesn't match we need to throw an error because we can't implement the interface.
+
           output.writeln('  $getter => $delegatingFieldName.${getter.displayName};');
         }
 
         // Add delegated methods
         for (final method in delegatedType.element.methods) {
+          if (method.isStatic || method.isPrivate || method.isOperator) continue;
+
+          // TODO: Check delegating class for existing matching method. If method signature matches
+          //  we can skip generating the delegating method since it's overridden by the base method.
+          //  If it doesn't match we need to throw an error because we can't implement the interface.
+
+          // TODO: Add support for delegating operators?
+
           final String methodName = method.displayName;
           final String parameters = method.formalParameters
               .map(stringifyFormalParam)
@@ -88,10 +97,10 @@ class DelegatesGenerator extends Generator {
   }
 
   /// Finds all [Delegates] annotations on fields/getters for [classElement].
-  List<DelegatesAnnotation> findDelegatesAnnotationsForClass(ClassElement classElement) => [
+  List<DelegatesAnnotationInfo> findDelegatesForClass(ClassElement classElement) => [
     for (final element in [...classElement.fields, ...classElement.getters])
       ?switch (getDelegatedType(annotationFinder.find<Delegates>(element))) {
-        final DartType type? => DelegatesAnnotation(classElement, element, type),
+        final DartType type? => DelegatesAnnotationInfo(classElement, element, type),
         _ => null,
       },
   ];
